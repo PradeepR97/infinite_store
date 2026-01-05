@@ -30,6 +30,7 @@ public class OtpService {
         log.info("Sending OTP to phone={}", phoneNumber);
 
         UserOtp userOtp = new UserOtp();
+
         userOtp.setPhoneNumber(phoneNumber);
         userOtp.setOtp(STATIC_OTP);
         userOtp.setCreatedAt(LocalDateTime.now());

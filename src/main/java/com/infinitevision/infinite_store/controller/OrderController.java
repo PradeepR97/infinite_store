@@ -1,43 +1,69 @@
 package com.infinitevision.infinite_store.controller;
 
-import com.infinitevision.infinite_store.dto.PlaceOrderRequest;
 import com.infinitevision.infinite_store.dto.ApiResponse;
+import com.infinitevision.infinite_store.dto.OrderResponse;
+import com.infinitevision.infinite_store.dto.PlaceOrderRequest;
 import com.infinitevision.infinite_store.service.OrderService;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
+@Slf4j
+public class OrderController {
 
-    public class OrderController {
+    private final OrderService orderService;
 
-        private static final Logger log = LoggerFactory.getLogger(OrderController.class);
+    // ✅ PLACE ORDER
+    @PostMapping("/place")
+    public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(
+            @RequestHeader("Authorization") String authorizationHeader,
+            @RequestBody PlaceOrderRequest request
+    ) {
 
-        private final OrderService orderService;
+        log.info("Received request to place order");
 
-        @PostMapping("/place")
-        public ResponseEntity<ApiResponse<?>> placeOrder(
-                @RequestHeader("Authorization") String authorizationHeader,
-                @RequestBody PlaceOrderRequest request
-        ) {
-            log.info("Received order placement request");
+        try {
+            OrderResponse response = orderService.placeOrder(authorizationHeader, request);
+            log.info("Order placed successfully, orderId={}", response.getOrderId());
 
-            try {
-                var orderResponse = orderService.placeOrder(authorizationHeader, request);
+            return ResponseEntity.ok(
+                    ApiResponse.success("Order placed successfully", response)
+            );
 
-                log.info("Order placed successfully, orderId={}", orderResponse.getData().getOrderId());
-
-                return ResponseEntity.status(HttpStatus.CREATED)
-                        .body(ApiResponse.success("Order placed successfully", orderResponse.getData()));
-            } catch (Exception e) {
-                log.error("Failed to place order: {}", e.getMessage(), e);
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(ApiResponse.error(e.getMessage(), 401));
-            }
+        } catch (Exception e) {
+            log.error("Failed to place order: {}", e.getMessage(), e);
+            return ResponseEntity.status(500)
+                    .body(ApiResponse.error("Failed to place order: " + e.getMessage(), 500));
         }
     }
+
+    // ✅ GET ALL ORDERS (ORDER HISTORY)
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getAllOrders(
+            @RequestHeader("Authorization") String authorizationHeader
+    ) {
+
+        log.info("Received request to fetch all orders");
+
+        try {
+            List<OrderResponse> orders = orderService.getAllOrders(authorizationHeader);
+
+            log.info("Fetched {} orders successfully", orders.size());
+
+            return ResponseEntity.ok(
+                    ApiResponse.success("Orders fetched successfully", orders)
+            );
+
+        } catch (Exception e) {
+            log.error("Failed to fetch orders: {}", e.getMessage(), e);
+            return ResponseEntity.status(500)
+                    .body(ApiResponse.error("Failed to fetch orders: " + e.getMessage(), 500));
+        }
+    }
+}

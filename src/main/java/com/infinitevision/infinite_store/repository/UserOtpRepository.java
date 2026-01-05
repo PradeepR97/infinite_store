@@ -9,5 +9,7 @@ public interface UserOtpRepository extends JpaRepository<UserOtp, Long> {
 
     Optional<UserOtp> findTopByPhoneNumberOrderByCreatedAtDesc(String phoneNumber);
     Optional<User> findByPhoneNumber(String phoneNumber);
+    void deleteByUserId(Long userId);
+
 
 }

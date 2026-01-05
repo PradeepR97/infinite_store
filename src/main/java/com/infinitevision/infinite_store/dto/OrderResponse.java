@@ -8,7 +8,7 @@ import java.util.List;
 
 @Getter @Setter
 public class OrderResponse {
-
+    private Long userId;
     private String orderId;
     private OrderStatus orderStatus;
     private int arrivalTimeInSeconds;
@@ -38,6 +38,7 @@ public class OrderResponse {
 
     @Getter @Setter
     public static class Address {
+        private Long addressId;
         private String addressLine1;
         private String addressLine2;
         private String landmark;

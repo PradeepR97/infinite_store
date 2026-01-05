@@ -2,8 +2,9 @@ package com.infinitevision.infinite_store.dto;
 
 import com.infinitevision.infinite_store.domain.model.enums.AddressType;
 import jakarta.validation.constraints.*;
+import lombok.Builder;
 import lombok.Data;
-
+@Builder
 @Data
 public class AddAddressRequestDTO {
 

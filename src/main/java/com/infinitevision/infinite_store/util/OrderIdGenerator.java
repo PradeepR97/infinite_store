@@ -5,7 +5,7 @@ import java.time.format.DateTimeFormatter;
 
 public class OrderIdGenerator {
 
-    private OrderIdGenerator() {} // prevent object creation
+    private OrderIdGenerator() {}
 
     public static String generate(Long sequence) {
         String datePart = LocalDate.now()

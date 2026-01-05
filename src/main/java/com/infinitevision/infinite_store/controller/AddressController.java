@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @Slf4j
@@ -49,12 +48,12 @@ public class AddressController {
         return ResponseEntity.ok(ApiResponse.success("Address added successfully", response));
     }
 
-    @PostMapping("")
+    @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<List<AddressResponseDTO>>> getAddressByUserId(
-            @RequestHeader(value = "Authorization", required = true) String authHeader,
-            @Valid @RequestBody GetAddressByUserIdRequestDTO request) {
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long userId) {
 
-        log.info("POST /api/address/by-user-id called for userId={}", request.getUserId());
+        log.info("GET /api/address/{} called", userId);
 
         if (!authHeader.startsWith("Bearer ")) {
             return ResponseEntity.status(401)
@@ -63,20 +62,43 @@ public class AddressController {
 
         String token = authHeader.substring(7);
 
-        // Extract userId from token
         Long tokenUserId = jwtService.extractUserId(token);
 
-        // Authorization check: token userId must match requested userId
-        if (!tokenUserId.equals(request.getUserId())) {
+
+        if (!tokenUserId.equals(userId)) {
             return ResponseEntity.status(403)
                     .body(ApiResponse.failure("Unauthorized access", 403));
         }
 
-        // Authorized, fetch addresses
-        List<AddressResponseDTO> addresses = addressService.getAddressesByUserId(token, request.getUserId());
+        List<AddressResponseDTO> addresses =
+                addressService.getAddressesByUserId(token, userId);
 
         return ResponseEntity.ok(
                 ApiResponse.success("Addresses fetched successfully", addresses)
         );
     }
+    @PutMapping("/{addressId}")
+    public ResponseEntity<ApiResponse<AddressResponseDTO>> updateAddress(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long addressId,
+            @Valid @RequestBody UpdateAddressRequestDTO request) {
+
+        log.info("PUT /api/address/{} called", addressId);
+
+        if (!authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(401)
+                    .body(ApiResponse.failure("Invalid Authorization header", 401));
+        }
+
+        String token = authHeader.substring(7);
+
+        AddressResponseDTO response =
+                addressService.updateAddress(token, addressId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Address updated successfully", response)
+        );
+    }
+
+
 }

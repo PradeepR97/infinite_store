@@ -113,4 +113,63 @@ public class AddressService {
                 address.getDefaultAddress()
         );
     }
+    public AddressResponseDTO updateAddress(
+            String token,
+            Long addressId,
+            UpdateAddressRequestDTO dto) {
+
+        Long tokenUserId = jwtService.extractUserId(token);
+
+        // Fetch address
+        Address address = addressRepository.findById(addressId)
+                .orElseThrow(() -> new RuntimeException("Address not found"));
+
+        // Ownership check
+        if (!address.getUser().getId().equals(tokenUserId)) {
+            log.warn("Unauthorized update attempt for addressId={}", addressId);
+            throw new RuntimeException("Unauthorized access");
+        }
+
+        log.info("Updating addressId={} for userId={}", addressId, tokenUserId);
+
+        // HOME / WORK uniqueness validation
+        if (dto.getAddressType() == AddressType.HOME ||
+                dto.getAddressType() == AddressType.WORK) {
+
+            boolean exists = addressRepository
+                    .existsByUserAndAddressTypeAndIdNot(
+                            address.getUser(),
+                            dto.getAddressType(),
+                            addressId
+                    );
+
+            if (exists) {
+                throw new RuntimeException(
+                        "Only one " + dto.getAddressType() + " address is allowed per user"
+                );
+            }
+        }
+
+
+        if (Boolean.TRUE.equals(dto.getDefaultAddress())) {
+            addressRepository.clearDefaultAddress(address.getUser());
+            address.setDefaultAddress(true);
+        }
+
+
+        address.setAddressLine1(dto.getAddressLine1());
+        address.setAddressLine2(dto.getAddressLine2());
+        address.setLandmark(dto.getLandmark());
+        address.setCity(dto.getCity());
+        address.setState(dto.getState());
+        address.setPincode(dto.getPincode());
+        address.setAddressType(dto.getAddressType());
+
+        addressRepository.save(address);
+
+        log.info("Address updated successfully for addressId={}", addressId);
+
+        return mapToResponse(address);
+    }
+
 }

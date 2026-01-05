@@ -3,9 +3,11 @@ package com.infinitevision.infinite_store.domain.model.enums;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
 @Getter
 @Setter
 @Entity
+@Table(name = "order_items")
 public class OrderItem {
 
     @Id
@@ -14,10 +16,10 @@ public class OrderItem {
 
     private String orderId;
 
-    private Long productId; // ✅ Only ID
+    private Long productId;
+    private String productName;
 
     private Integer quantity;
     private Double price;
+    private Double totalPrice;
 }
-
-

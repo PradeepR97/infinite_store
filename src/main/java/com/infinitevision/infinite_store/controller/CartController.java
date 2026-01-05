@@ -18,8 +18,7 @@ public class CartController {
 
     private final CartService cartService;
 
-
-    @PostMapping("/add/{productId}")
+    @GetMapping("/add/{productId}")
     public ResponseEntity<ApiResponse<String>> addToCart(
             @RequestHeader(value = "Authorization", required = false) String authHeader,
             @PathVariable Long productId) {

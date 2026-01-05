@@ -3,6 +3,7 @@ package com.infinitevision.infinite_store.dto;
 import com.infinitevision.infinite_store.domain.model.enums.AddressType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Builder;
 
 @Data
 @AllArgsConstructor

@@ -20,6 +20,7 @@ public enum ModuleType {
 
     @Override
     public String toString() {
+
         return displayName;
     }
 }
