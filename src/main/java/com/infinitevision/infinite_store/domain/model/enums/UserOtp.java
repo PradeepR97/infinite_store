@@ -14,6 +14,10 @@ public class UserOtp extends BaseUser {
     private String phoneNumber;
 
     private String otp;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = true)
+    private User user;
+
 }
 
 
