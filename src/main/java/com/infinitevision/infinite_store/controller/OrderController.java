@@ -3,6 +3,8 @@ package com.infinitevision.infinite_store.controller;
 import com.infinitevision.infinite_store.dto.ApiResponse;
 import com.infinitevision.infinite_store.dto.OrderResponse;
 import com.infinitevision.infinite_store.dto.PlaceOrderRequest;
+import com.infinitevision.infinite_store.dto.ReorderResponseDTO;
+import com.infinitevision.infinite_store.security.JwtService;
 import com.infinitevision.infinite_store.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +20,7 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
-
+    private final JwtService jwtService;
     // ✅ PLACE ORDER
     @PostMapping("/place")
     public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(
@@ -66,4 +68,37 @@ public class OrderController {
                     .body(ApiResponse.error("Failed to fetch orders: " + e.getMessage(), 500));
         }
     }
+    @GetMapping("/{orderId}")
+    public ResponseEntity<ReorderResponseDTO> reorder(
+            @PathVariable String orderId,
+            @RequestHeader("Authorization") String authorizationHeader) {
+
+        log.info("Reorder API called with orderId: {}", orderId);
+
+        // Extract token
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw new RuntimeException("Authorization token missing or invalid");
+        }
+
+        String token = authorizationHeader.substring(7);
+
+        // Extract userId from token
+        Long userId = jwtService.extractUserId(token);
+
+        if (userId == null) {
+            throw new RuntimeException("Invalid token");
+        }
+
+        ReorderResponseDTO response =
+                orderService.getReorderDetails(orderId, userId);
+
+        log.info("Reorder API success for orderId: {}", orderId);
+
+        return ResponseEntity.ok(response);
+    }
+
+
+
+
+
 }

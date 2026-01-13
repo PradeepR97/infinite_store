@@ -17,6 +17,8 @@ public class Product extends BaseUser {
     private Double mrp;
     private Double discountPercentage;
     private Long categoryId;
+    @Column(name = "category_name")
+    private String categoryName;
     private Long subcategoryId;
     private String brand;
     private Double weight;

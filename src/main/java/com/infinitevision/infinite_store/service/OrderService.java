@@ -1,8 +1,10 @@
 package com.infinitevision.infinite_store.service;
 
-import com.infinitevision.infinite_store.domain.model.enums.Order;
+import com.infinitevision.infinite_store.domain.model.enums.*;
 import com.infinitevision.infinite_store.dto.OrderResponse;
 import com.infinitevision.infinite_store.dto.PlaceOrderRequest;
+import com.infinitevision.infinite_store.dto.ReorderItem;
+import com.infinitevision.infinite_store.dto.ReorderResponseDTO;
 import com.infinitevision.infinite_store.repository.*;
 import com.infinitevision.infinite_store.security.JwtService;
 import com.infinitevision.infinite_store.util.OrderIdGenerator;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -26,7 +29,8 @@ public class OrderService {
     private final CartService cartService;
     private final AddressRepository addressRepository;
     private final ProductRepository productRepository;
-
+    private final CartRepository cartRepository;
+    private final CartItemRepository cartItemRepository;
     @Transactional
     public OrderResponse placeOrder(String authorizationHeader,
                                     PlaceOrderRequest request) {
@@ -97,6 +101,8 @@ public class OrderService {
             item.setProductId(reqItem.getProductId());
             item.setQuantity(reqItem.getQuantity());
             item.setPrice(reqItem.getPrice());
+            item.setProductName(reqItem.getProductName());
+            item.setTotalPrice(reqItem.getTotalPrice());
             orderItemRepository.save(item);
             log.info("Saved order item: productId={} quantity={} orderId={}",
                     reqItem.getProductId(), reqItem.getQuantity(), savedOrder.getOrderId());
@@ -121,7 +127,10 @@ public class OrderService {
         response.setUserId(userId);
         response.setOrderId(order.getOrderId());
         response.setOrderStatus(order.getOrderStatus());
-        response.setArrivalTimeInSeconds(order.getArrivalTimeInSeconds());
+        Integer arrivalTime = order.getArrivalTimeInSeconds();
+        response.setArrivalTimeInSeconds(
+                arrivalTime != null ? arrivalTime : 0
+        );
         response.setDeliveryStatusText(order.getDeliveryStatusText());
         response.setOnTime(order.getOnTime());
 
@@ -133,7 +142,12 @@ public class OrderService {
         response.setBillSummary(bill);
 
         OrderResponse.Payment payment = new OrderResponse.Payment();
-        payment.setPaymentMethod(order.getPaymentMethod().name());
+        payment.setPaymentMethod(
+                order.getPaymentMethod() != null
+                        ? order.getPaymentMethod().name()
+                        : null
+        );
+
         payment.setPaymentStatus(order.getPaymentStatus());
         payment.setMessage(order.getPaymentMessage());
         response.setPayment(payment);
@@ -198,7 +212,6 @@ public class OrderService {
 
         log.info("Mapping order response for orderId={}", order.getOrderId());
 
-        // ---------- BILL ----------
         OrderResponse.BillSummary bill = new OrderResponse.BillSummary();
         bill.setItemTotal(order.getItemTotal());
         bill.setDeliveryFee(order.getDeliveryFee());
@@ -206,15 +219,12 @@ public class OrderService {
         bill.setGrandTotal(order.getGrandTotal());
         response.setBillSummary(bill);
 
-        // ---------- PAYMENT ----------
         OrderResponse.Payment payment = new OrderResponse.Payment();
         payment.setPaymentMethod(order.getPaymentMethod().name());
         payment.setPaymentStatus(order.getPaymentStatus());
         payment.setMessage(order.getPaymentMessage());
         response.setPayment(payment);
 
-        // ---------- ADDRESS (FIX) ----------
-        // ---------- ADDRESS (FIX) ----------
         if (order.getAddressId() != null) {
             addressRepository.findById(order.getAddressId())
                     .ifPresent(address -> {
@@ -226,16 +236,10 @@ public class OrderService {
                         addr.setCity(address.getCity());
                         addr.setState(address.getState());
                         addr.setPincode(address.getPincode());
-
-
-                        // ✅ THIS WAS MISSING
                         response.setDeliveryAddress(addr);
                     });
         }
 
-
-        // ---------- ITEMS (FIX) ----------
-        // ---------- ITEMS (FIX – NO DTO CHANGE) ----------
         List<OrderResponse.Item> items = orderItemRepository
                 .findByOrderId(order.getOrderId())
                 .stream()
@@ -265,5 +269,73 @@ public class OrderService {
 
         return response;
     }
+
+
+    @Transactional
+    public ReorderResponseDTO getReorderDetails(String orderId, Long userId) {
+
+        log.info("Reorder request received for orderId: {}", orderId);
+
+        // 1. Validate order exists
+        orderRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        // 2. Fetch order items
+        List<OrderItem> orderItems = orderItemRepository.findByOrderId(orderId);
+
+        if (orderItems.isEmpty()) {
+            throw new RuntimeException("No items found for this order");
+        }
+
+        // 3. Fetch user
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // 4. Get user's cart
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new RuntimeException("Cart not found"));
+
+        // 5. Clear existing cart items
+        cartItemRepository.deleteByCartId(cart.getId());
+
+        log.info("Existing cart items cleared for userId: {}", userId);
+
+        // 6. Add reorder items to cart
+        List<ReorderItem> items = new ArrayList<>();
+
+        for (OrderItem orderItem : orderItems) {
+
+            // 🔹 Fetch product using productId from OrderItem
+            Product product = productRepository.findById(orderItem.getProductId())
+                    .orElseThrow(() ->
+                            new RuntimeException("Product not found: " + orderItem.getProductId())
+                    );
+
+            CartItem cartItem = new CartItem();
+            cartItem.setUser(user);                     // REQUIRED
+            cartItem.setCart(cart);
+            cartItem.setProduct(product);               // ENTITY SET
+            cartItem.setQuantity(orderItem.getQuantity());
+            cartItem.setPrice(orderItem.getPrice());
+            cartItem.setMrp(product.getMrp());           // optional, if exists
+
+            cartItemRepository.save(cartItem);
+
+            // Response DTO
+            items.add(new ReorderItem(
+                    orderItem.getProductId(),
+                    orderItem.getProductName(),
+                    orderItem.getPrice(),
+                    orderItem.getQuantity()
+            ));
+        }
+
+        log.info("Reorder completed successfully for orderId: {}", orderId);
+
+        return new ReorderResponseDTO(orderId, items);
+    }
+
+
+
 
 }

@@ -1,10 +1,7 @@
 package com.infinitevision.infinite_store.service;
 
 import com.infinitevision.infinite_store.domain.model.enums.User;
-import com.infinitevision.infinite_store.repository.AddressRepository;
-import com.infinitevision.infinite_store.repository.CartRepository;
-import com.infinitevision.infinite_store.repository.UserOtpRepository;
-import com.infinitevision.infinite_store.repository.UserRepository;
+import com.infinitevision.infinite_store.repository.*;
 import com.infinitevision.infinite_store.security.JwtService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +17,7 @@ public class DeleteAccountService {
     private final UserRepository userRepository;
     private final UserOtpRepository userOtpRepository;
     private final CartRepository cartRepository;
+    private final CartItemRepository cartItemRepository;
     private final AddressRepository addressRepository;
 
     @Transactional
@@ -27,6 +25,7 @@ public class DeleteAccountService {
 
         String token = authHeader.replace("Bearer ", "");
         Long userId = jwtService.extractUserId(token);
+
         if (userId == null) {
             throw new RuntimeException("Invalid token");
         }
@@ -34,15 +33,24 @@ public class DeleteAccountService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        // ✅ 1. Delete cart + cart items safely
+        cartRepository.findByUser(user).ifPresent(cart -> {
+            cartItemRepository.deleteByCart(cart);
+            log.info("Deleted cart items for cart {}", cart.getId());
+
+            cartRepository.delete(cart);
+            log.info("Deleted cart {}", cart.getId());
+        });
+
+        // ✅ 2. Delete addresses
+        addressRepository.deleteByUserId(userId);
+        log.info("Deleted addresses for user {}", userId);
+
+        // ✅ 3. Delete OTPs
         userOtpRepository.deleteByUserId(userId);
         log.info("Deleted OTP records for user {}", userId);
 
-        cartRepository.deleteByUserId(userId);
-        log.info("Deleted cart records for user {}", userId);
-
-        addressRepository.deleteByUserId(userId);
-        log.info("Deleted address records for user {}", userId);
-
+        // ✅ 4. Delete user
         userRepository.delete(user);
         log.info("Deleted user account successfully. userId={}", userId);
     }

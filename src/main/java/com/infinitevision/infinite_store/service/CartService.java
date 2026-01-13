@@ -80,7 +80,13 @@ public class CartService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         Cart cart = cartRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Cart not found"));
+                .orElseGet(() -> {
+                    Cart c = new Cart();
+                    c.setUser(user);
+                    log.info("Creating new cart for user {}", userId);
+                    return cartRepository.save(c);
+                });
+
 
         return cartItemRepository.findByCart(cart)
                 .stream()
@@ -131,7 +137,6 @@ public class CartService {
     }
 
     public void removeOrderedItemsFromCart(Long userId, List<Long> productIds) {
-
         log.info("Removing ordered products {} from cart for user {}", productIds, userId);
 
         User user = userRepository.findById(userId)
@@ -140,15 +145,8 @@ public class CartService {
         Cart cart = cartRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Cart not found"));
 
-        for (Long productId : productIds) {
-            productRepository.findById(productId).ifPresent(product ->
-                    cartItemRepository.findByCartAndProduct(cart, product)
-                            .ifPresent(cartItem -> {
-                                cartItemRepository.delete(cartItem);
-                                log.info("Deleted product {} from cart for user {}", productId, userId);
-                            })
-            );
-        }
+        cartItemRepository.deleteByCartAndProductIdIn(cart, productIds);
+        log.info("Deleted ordered products {} from cart for user {}", productIds, userId);
     }
 
 }

@@ -1,5 +1,6 @@
 package com.infinitevision.infinite_store.controller;
 
+import com.infinitevision.infinite_store.domain.model.enums.Product;
 import com.infinitevision.infinite_store.dto.ApiResponse;
 import com.infinitevision.infinite_store.dto.ProductCardDTO;
 import com.infinitevision.infinite_store.service.ProductService;
@@ -7,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
@@ -38,4 +40,24 @@ public class ProductController {
         );
     }
 
+    @GetMapping("/category/{categoryName}")
+    public ResponseEntity<ApiResponse<List<Product>>> getProductsByCategory(
+            @PathVariable String categoryName) {
+
+        log.info("Received request to fetch products by category: {}", categoryName);
+
+        ApiResponse<List<Product>> response =
+                productService.getProductsByCategoryName(categoryName);
+
+        log.info(
+                "Returning response for category: {} | statusCode: {} | success: {}",
+                categoryName,
+                response.getStatusCode(),
+                response.isSuccess()
+        );
+
+        return ResponseEntity
+                .status(response.getStatusCode())
+                .body(response);
+    }
 }
